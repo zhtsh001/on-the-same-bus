@@ -3,14 +3,14 @@ const fields=['node','phase','nextNode','ownSituation','ownPosition','playerPosi
 function json(body,status=200){return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});}
 function validateContext(c){
  if(!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).some(k=>!fields.includes(k)&&k!=='language')||fields.some(k=>!(k in c)))throw Error('context');
- if(!Number.isInteger(c.node)||c.node< -1||c.node>7||!Number.isInteger(c.nextNode)||c.nextNode<0||c.nextNode>7||!['opening','response'].includes(c.phase)||![null,'npc_exit','player_exit'].includes(c.terminal)||typeof c.mustNotice!=='boolean')throw Error('context');
+ if(!Number.isInteger(c.node)||c.node< -1||c.node>8||!Number.isInteger(c.nextNode)||c.nextNode<0||c.nextNode>8||!['opening','response'].includes(c.phase)||![null,'npc_exit','player_exit'].includes(c.terminal)||typeof c.mustNotice!=='boolean')throw Error('context');
  if(!['zh','en'].includes(c.language||'zh')||!c.ownSituation||Object.keys(c.ownSituation).sort().join()!==['id','stop','agenda','discomfort','phone'].sort().join()||!c.playerObservableAction||Object.keys(c.playerObservableAction).sort().join()!=='id,text')throw Error('context');
- if(!Array.isArray(c.observedHistory)||c.observedHistory.length>8||c.observedHistory.some(e=>Object.keys(e).sort().join()!=='node,observedAction,understanding'))throw Error('context');
+ if(!Array.isArray(c.observedHistory)||c.observedHistory.length>9||c.observedHistory.some(e=>Object.keys(e).sort().join()!=='node,observedAction,understanding'))throw Error('context');
  if(c.priorDecision&&Object.keys(c.priorDecision).sort().join()!=='actionId,interpretation,prediction')throw Error('context');
 }
 export default {async fetch(request,env){
  const url=new URL(request.url);
- if(url.pathname==='/api/status')return json({ready:!!env.GEMINI_API_KEY,model:'gemini-2.5-flash'});
+ if(url.pathname==='/api/status')return json({ready:!!env.GEMINI_API_KEY,defaultMode:'offline',model:'gemini-2.5-flash'});
  if(url.pathname==='/api/react'){
   if(request.method!=='POST')return json({error:'Method not allowed'},405);
   if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return json({error:'Same-origin requests only'},403);
@@ -23,7 +23,8 @@ export default {async fetch(request,env){
    const raw=await request.text();if(raw.length>18000)return json({error:'Request too large'},413);
    const c=JSON.parse(raw);validateContext(c);
    const opts=globalThis.WalkGame.legalReactions(c),schema=structuredClone(SCHEMA);schema.properties.actionId.enum=opts;if(c.mustNotice)schema.properties.noticed.enum=[true];
-   const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},body:JSON.stringify({systemInstruction:{parts:[{text:PROMPT+(c.language==='en'?' Write all option text and reason in concise natural English. The player is they; the NPC is you.':'')}]},contents:[{role:'user',parts:[{text:JSON.stringify({...c,allowedActions:opts.map(id=>({id,meaning:ACTION_GUIDE[id]}))})}]}],generationConfig:{temperature:0.95,maxOutputTokens:1800,thinkingConfig:{thinkingBudget:0},responseMimeType:'application/json',responseJsonSchema:schema}}),signal:AbortSignal.timeout(35000)});
+   const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':env.GEMINI_API_KEY},body:JSON.stringify({systemInstruction:{parts:[{text:PROMPT}]},contents:[{role:'user',parts:[{text:JSON.stringify({...c,allowedActions:opts.map(id=>({id,meaning:ACTION_GUIDE[id]}))})}]}],generationConfig:{temperature:0.95,maxOutputTokens:1800,thinkingConfig:{thinkingBudget:0},responseMimeType:'application/json',responseJsonSchema:schema}}),signal:AbortSignal.timeout(35000)});
+   if(response.status===402)return json({error:'Online play is temporarily unavailable.'},402);
    if(!response.ok)return json({error:'Gemini 暂未完成回应（'+response.status+'）。本轮未推进，可重试。'},502);
    const data=await response.json(),reply=JSON.parse((data.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join(''));
    globalThis.WalkGame.modelResponse(c,reply);return json({reply,model:'gemini-2.5-flash'});

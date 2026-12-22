@@ -2,44 +2,29 @@
 
 A short, text-only game about how two strangers interpret each other—and how those interpretations shape what happens between them.
 
-**[Play in English](https://along-the-way-jam-1023.fitcat.chatgpt.site/en.html) · [中文试玩](https://along-the-way-jam-1023.fitcat.chatgpt.site/) · [中文说明](README.zh-CN.md)**
+**[Play in English](https://along-the-way-jam-1023.viceshepherd.chatgpt.site/en.html) · [中文试玩](https://along-the-way-jam-1023.viceshepherd.chatgpt.site/) · [中文说明](README.zh-CN.md)**
 
 ## Why I made this
 
-I wanted to express an idea through the rules of a game: the world we experience is partly shaped by what we expect to find in it. When we meet another person, we see their actions but have limited access to their circumstances and intentions. We act on an interpretation; they interpret our response and act in turn.
+He stands up. You think this must be his stop, so you pick up your bag and stand to let him through. He sees you holding your bag and figures you’re getting off. The doors open and close. Both seats are empty.
 
-A stranger moves away. Are they uncomfortable with me, making room for me, or simply dealing with a numb leg? A small action can support several explanations. Some things are responses to us; some have nothing to do with us. We often cannot tell which.
+**How much of the world I experience do I help bring about by acting on what I expect to find?**
 
-I wanted the player to encounter this through ordinary decisions—moving a bag, looking away, making space, returning something—rather than a series of obvious moral dilemmas. Neither person fully sees the other. Each also has a life outside the encounter.
+I can see a stranger move, but I know very little about his circumstances. He might be getting up for me. His leg might just be numb. I still have to decide whether to move. My guess becomes a gesture. That gesture becomes evidence for his next guess about me.
 
-This interest is connected to a wider concern about weakened empathy and the difficulty of understanding one another. The game brings that concern down to a brief everyday meeting between strangers. The experience I hope the ending makes possible is: **“There was another possible explanation. I want to understand what happened differently.”**
+I worry about how easily we lose empathy for one another. I wanted to see how small a decision could carry that question. A bag pulled closer, a foot moved aside, a receipt held a second too long. Two strangers can shape an experience together without saying a word.
 
-## How the game expresses that idea
+What I hope you take away is a small impulse. **“There was another way to read that. I want to look again.”**
 
-You sit beside a stranger on a night bus. At most moments, you choose a tentative interpretation before choosing an action. The NPC then forms its own interpretation, predicts your next behavior, and acts. Its chosen action becomes what you observe next.
+## A second look · 0.5
 
-Your private interpretation is never sent to the NPC. The connection runs through your action: what you do becomes evidence for the other person. The NPC has a fixed personal situation established at the start, so its actions can also have independent reasons.
+- Ride four stops from West Street to Willow Bridge. Up to nine scenes unfold. The stranger starts with a destination and a concern of his own.
+- At six moments, decide what you think is happening before you act. Once per ride, take a closer look. A cuff, a heel or a draft might change your mind.
+- The stranger sees you stand with your bag. Your private reason for standing stays with you. Where each of you stands, where the receipt lands and what he remembers can change what happens next.
+- The ride ends when both of you acknowledge a gesture or one of you leaves. Neither outcome earns a score.
+- Read both accounts, then revisit an earlier moment. Repeat the same gesture and the previous response plays back, even if you changed your mind. Try a different gesture to explore another outcome. Export the ride as JSON before refreshing.
 
-The story ends as soon as both people acknowledge an exchange, or when one leaves without establishing contact. Making contact is not scored as a better ending. The final review reveals the NPC's recorded alternatives and choices alongside yours, including what it predicted and what you actually did next.
-
-```text
-NPC action → your interpretation → your action
-           → NPC interpretation → prediction → action → ...
-                                     ↓
-                       End-of-game review of both records
-```
-
-## What is implemented
-
-- Chinese and English text interfaces.
-- Up to eight scene nodes and three fixed starting circumstances.
-- Preset player actions, with a separate interpretation step at key moments.
-- Gemini-generated NPC interpretations, predictions, selections, and short rationales.
-- Rule-constrained NPC actions, validated before the state advances.
-- End-of-game review, JSON export, and revisiting an earlier node.
-- An explicitly labeled offline rules mode when no model backend is available.
-
-The framework determines environmental events, available actions, visible action text, and ending rules. Gemini selects behavior within those boundaries. Each NPC turn uses **one structured model request**, rather than independent calls for every mental step. The records are fictional character judgments, not a transcript of a model's hidden reasoning.
+**The public demo starts in offline mode.** Choose **Try online** to request a Gemini response. Each new online turn uses one structured request for three interpretations, three predictions, a selection from each set and an action from a legal menu. The game controls events, visible action text and endings. The review shows the character’s recorded judgments.
 
 ## Run locally
 
@@ -61,12 +46,14 @@ For offline play, open `prototype/dist/index.html` or serve `prototype/dist` wit
 
 ## Development
 
-Node.js is needed for the checks; there are no npm dependencies.
+Use Python and a current Node.js release for the checks. No npm packages are required.
 
 ```sh
 python3 prototype/build_languages.py
 node prototype/test.cjs
 node prototype/test_languages.cjs
+python3 prototype/scripts/build_hosted.py
+node prototype/test_hosted.cjs
 ```
 
 The language builder derives the English files from the shared Chinese source and translation dictionaries. Keep generated files in sync after changing text or rules.
@@ -74,6 +61,7 @@ The language builder derives the English files from the shared Chinese source an
 | Path | Purpose |
 |---|---|
 | `prototype/dist/game.js` | World state, choices, legal actions, validation, records |
+| `prototype/dist/offline.js` | Bilingual offline decisions and memories |
 | `prototype/dist/app.js` | Player flow, model requests, endings, review and export |
 | `prototype/server.py` | Local Gemini gateway, prompt, response schema |
 | `prototype/worker/gateway.js` | Hosted Worker gateway |
@@ -86,12 +74,10 @@ Hosted builds are optional. They need your own hosting configuration and server-
 
 ## Prototype boundaries
 
-Version 0.4 is an experiment, not a finished game or a validated psychological model. Some scene timing, positional continuity, and ending edge cases remain. Choosing different private interpretations while taking the same action does not change the NPC input. Noticing an action does not guarantee understanding it.
+This Game Jam prototype has three starting situations and a limited set of actions. Model responses can be inconsistent. A character’s interpretation is one possible reading of a moment.
 
-The game state lives in browser memory and resets on refresh. The downloaded record includes the NPC's initial circumstances; the on-screen review does not yet present those circumstances in full. There is no cross-session learning or persistent NPC personality training. Hosted rate limiting is best-effort and is not a spending cap.
-
-Do not commit API keys. Requests in Gemini mode are sent to Google's Gemini service and are subject to the account's quotas and billing. No application database stores playthroughs.
+The current ride lives in browser memory and resets on refresh. The review and export include the stranger’s starting circumstances. There is no cross-session training. Online play sends character context and observable actions to Gemini, subject to account quotas and billing. Hosted rate limiting is best-effort. Keep API credentials out of source control.
 
 ## Authorship and development
 
-Game concept and creative direction: **Tristan Zhang**. The implementation and documentation were developed with AI assistance. This repository preserves the distinction between the intended experience and what the current prototype actually implements.
+**Tristan Zhang** created the game concept and directed the design. Implementation and documentation were developed with AI assistance.
